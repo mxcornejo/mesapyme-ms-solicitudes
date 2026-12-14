@@ -9,8 +9,10 @@ import java.util.*;
 @Component @Profile("oracle")
 class Publicador {
  final JdbcTemplate db;
- final RestClient seg=RestClient.builder().baseUrl(System.getenv("SEG_URL")).defaultHeader("X-Internal-Key",System.getenv("INTERNAL_KEY")).build();
- Publicador(JdbcTemplate db){this.db=db;}
+ final RestClient seg;
+ @org.springframework.beans.factory.annotation.Autowired
+ Publicador(JdbcTemplate db){this(db,RestClient.builder().baseUrl(System.getenv("SEG_URL")).defaultHeader("X-Internal-Key",System.getenv("INTERNAL_KEY")).build());}
+ Publicador(JdbcTemplate db,RestClient seg){this.db=db;this.seg=seg;}
  @Scheduled(fixedDelay=15000)
  void publicar(){
   var pendientes=db.queryForList("select event_id,solicitud_id from outbox where estado<>'PUBLICADO' and disponible_en<=CURRENT_TIMESTAMP order by creado_en fetch first 50 rows only");

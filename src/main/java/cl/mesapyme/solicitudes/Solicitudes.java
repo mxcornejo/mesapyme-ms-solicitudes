@@ -37,12 +37,26 @@ class Solicitudes {
   Usuario u=yo(sub);
   String filtro=switch(u.rol){case "ADMINISTRADOR"->"1=1";case "TECNICO"->"s.tecnico_id="+u.id;default->"s.solicitante_id="+u.id;};
   var filas=Filas.leer(db,"select s.id,s.titulo,s.descripcion,s.categoria_nombre categoria,s.estado,s.prioridad,s.version,s.impacto,s.urgencia,s.plazo_horas,a.nombre solicitante,t.nombre responsable,s.creada_en fecha,s.vence_en from solicitud s join usuario a on a.id=s.solicitante_id left join usuario t on t.id=s.tecnico_id where "+filtro+" order by s.id desc");
+  if(filas.isEmpty())return filas;
+  var historial=agrupar("select h.solicitud_id,h.tipo accion,h.motivo detalle,h.creado_en fecha "+
+    "from historial h join solicitud s on s.id=h.solicitud_id where "+filtro+" order by h.solicitud_id,h.id");
+  var comentarios=agrupar("select c.solicitud_id,u.nombre autor,c.texto,c.creado_en fecha "+
+    "from comentario c join usuario u on c.autor_id=u.id join solicitud s on s.id=c.solicitud_id "+
+    "where "+filtro+" order by c.solicitud_id,c.id");
   for(var f:filas){
-   Object id=f.get("ID");
-   f.put("HISTORIAL",Filas.leer(db,"select tipo accion,motivo detalle,creado_en fecha from historial where solicitud_id=? order by id",id));
-   f.put("COMENTARIOS",Filas.leer(db,"select u.nombre autor,c.texto,c.creado_en fecha from comentario c join usuario u on c.autor_id=u.id where c.solicitud_id=? order by c.id",id));
+   long id=((Number)f.get("ID")).longValue();
+   f.put("HISTORIAL",historial.getOrDefault(id,List.of()));
+   f.put("COMENTARIOS",comentarios.getOrDefault(id,List.of()));
   }
   return filas;
+ }
+ private Map<Long,List<Map<String,Object>>> agrupar(String sql){
+  Map<Long,List<Map<String,Object>>> grupos=new HashMap<>();
+  for(var fila:Filas.leer(db,sql)){
+   long id=((Number)fila.remove("SOLICITUD_ID")).longValue();
+   grupos.computeIfAbsent(id,k->new ArrayList<>()).add(fila);
+  }
+  return grupos;
  }
  JsonNode politica(String prioridad){
   JsonNode p=null;
